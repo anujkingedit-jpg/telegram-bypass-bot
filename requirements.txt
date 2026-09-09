@@ -1,0 +1,22 @@
+# Pinned, known-good baseline used by install.sh / Docker builds.
+# The auto-updater (/update apply or AUTO_UPDATE=true) installs the LATEST
+# releases; if anything ever breaks after an upgrade, re-run install.sh to
+# return to these pins.
+
+# Core Telegram bot framework (async, with JobQueue/APScheduler extra)
+python-telegram-bot[job-queue]~=22.8
+
+# Link bypass engine (ad-shorteners, filehosters, video servers)
+PyBypass==2.0.1
+beautifulsoup4>=4.11.1
+requests>=2.31.0
+
+# Storage & configuration
+aiosqlite>=0.20
+python-dotenv>=1.0
+
+# Web admin dashboard (v3) — embedded FastAPI/uvicorn server
+fastapi>=0.110
+uvicorn>=0.29
+jinja2>=3.1
+python-multipart>=0.0.9
