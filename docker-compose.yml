@@ -1,0 +1,19 @@
+services:
+  bypass-bot:
+    build: .
+    image: telegram-bypass-bot:latest
+    container_name: bypass-bot
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      - bot-data:/app/data
+    # Optional: expose the admin dashboard (set WEB_ADMIN_PASSWORD in .env).
+    # Keep it bound to localhost and tunnel in, or put a reverse proxy with
+    # TLS in front before opening it wider.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # healthcheck is defined in the Dockerfile (data/heartbeat freshness);
+    # compose inherits it automatically.
+
+volumes:
+  bot-data:

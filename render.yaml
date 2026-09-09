@@ -1,0 +1,21 @@
+services:
+  - type: worker
+    name: telegram-bypass-bot
+    runtime: python
+    plan: starter
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: DB_PATH
+        value: /data/bot.db
+      - key: HEARTBEAT_PATH
+        value: /data/heartbeat
+    disk:
+      name: bot-data
+      mountPath: /data
+      sizeGB: 1
