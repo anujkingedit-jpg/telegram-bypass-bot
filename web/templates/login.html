@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · Bypass Bot Admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="brand login-brand"><span class="brand-icon">⚡</span> Bypass Bot</div>
+    <h1>Admin dashboard</h1>
+    {% if error %}<div class="alert alert-bad">{{ error }}</div>{% endif %}
+    <form method="post" action="/login">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required
+             autofocus autocomplete="current-password">
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+    <p class="muted small">Set via <code>WEB_ADMIN_PASSWORD</code> in the bot's .env file.</p>
+  </div>
+</body>
+</html>

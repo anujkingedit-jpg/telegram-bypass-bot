@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users <span class="h-sub">{{ total }} total</span></h1>
+
+<form class="toolbar" method="get" action="/users">
+  <input type="search" name="search" value="{{ search }}"
+         placeholder="Search by ID, username or name…">
+  <select name="order">
+    <option value="recent" {{ 'selected' if order == 'recent' }}>Recently seen</option>
+    <option value="active" {{ 'selected' if order == 'active' }}>Most active</option>
+    <option value="new" {{ 'selected' if order == 'new' }}>Newest members</option>
+  </select>
+  <button class="btn" type="submit">Apply</button>
+  {% if search or order != 'recent' %}<a class="btn btn-ghost" href="/users">Reset</a>{% endif %}
+</form>
+
+<div class="panel">
+{% if rows %}
+<div class="table-scroll">
+<table class="tbl users">
+  <thead>
+    <tr>
+      <th>User</th><th>Language</th>
+      <th class="r">All-time (B / S)</th>
+      <th class="r">Today (B / S)</th>
+      <th>Daily limits</th>
+      <th>Status</th>
+      <th>Last seen (UTC)</th>
+      <th class="actions-col">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for u in rows %}
+    <tr class="{{ 'row-blocked' if u.is_blocked }}">
+      <td>
+        <div class="user-cell">
+          {% if u.is_premium %}<span class="badge badge-premium" title="Premium (quota-exempt)">⭐</span>{% endif %}
+          {% if u.is_blocked %}<span class="badge badge-bad" title="Blocked">🚫</span>{% endif %}
+          <span>
+            <strong>{{ u.first_name or 'user' }}</strong>
+            {% if u.username %}<span class="muted">@{{ u.username }}</span>{% endif %}
+            <div class="mono dim">{{ u.user_id }}</div>
+          </span>
+        </div>
+      </td>
+      <td>{{ (u.lang or 'en')|upper }}</td>
+      <td class="r mono">{{ u.bypass_count }} / {{ u.shorten_count }}</td>
+      <td class="r mono">{{ u.today_bypass }} / {{ u.today_shorten }}</td>
+      <td class="mono">
+        {% if u.custom_quota %}
+          <span title="custom quota">{{ u.limit_bypass }} / {{ u.limit_shorten }}</span> <span class="badge">custom</span>
+        {% else %}
+          <span class="dim">{{ u.limit_bypass }} / {{ u.limit_shorten }}</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if u.is_blocked %}<span class="badge badge-bad">blocked</span>
+        {% elif u.is_premium %}<span class="badge badge-premium">premium</span>
+        {% else %}<span class="badge badge-ok">active</span>{% endif %}
+      </td>
+      <td class="mono dim">{{ u.last_seen|timestamp }}</td>
+      <td class="actions-col">
+        <form method="post" action="/users/{{ u.user_id }}/premium" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="search" value="{{ search }}">
+          <input type="hidden" name="order" value="{{ order }}">
+          <input type="hidden" name="page" value="{{ page }}">
+          <button class="btn btn-mini" type="submit">
+            {{ 'Remove ⭐' if u.is_premium else 'Make ⭐' }}
+          </button>
+        </form>
+        <form method="post" action="/users/{{ u.user_id }}/block" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="search" value="{{ search }}">
+          <input type="hidden" name="order" value="{{ order }}">
+          <input type="hidden" name="page" value="{{ page }}">
+          <button class="btn btn-mini" type="submit">
+            {{ 'Unblock' if u.is_blocked else 'Block' }}
+          </button>
+        </form>
+        <form method="post" action="/users/{{ u.user_id }}/quota" class="inline quota-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="search" value="{{ search }}">
+          <input type="hidden" name="order" value="{{ order }}">
+          <input type="hidden" name="page" value="{{ page }}">
+          <input type="number" name="bypass" min="0" max="1000000"
+                 placeholder="B ({{ default_bypass }})" value="{{ u.bypass_quota if u.bypass_quota is not none else '' }}">
+          <input type="number" name="shorten" min="0" max="1000000"
+                 placeholder="S ({{ default_shorten }})" value="{{ u.shorten_quota if u.shorten_quota is not none else '' }}">
+          <button class="btn btn-mini" type="submit">Set</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+  <p class="muted">No users match{% if search %} “{{ search }}”{% endif %}.</p>
+{% endif %}
+</div>
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% set qs = ('search=' ~ search ~ '&order=' ~ order ~ '&') %}
+  {% if page > 1 %}<a class="btn btn-mini" href="/users?{{ qs }}page={{ page - 1 }}">← Prev</a>{% endif %}
+  <span class="pager-info">page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn btn-mini" href="/users?{{ qs }}page={{ page + 1 }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+
+<p class="muted small">
+  Daily limits are per UTC day; empty fields reset a user to the global
+  defaults ({{ default_bypass }} bypasses / {{ default_shorten }} shortens),
+  0 = unlimited.
+  {% if premium_exempt %}Premium ⭐ users are exempt from quotas.{% endif %}
+</p>
+{% endblock %}

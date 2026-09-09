@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Health{% endblock %}
+{% block content %}
+<h1>Health</h1>
+
+<div class="toolbar">
+  <form method="post" action="/health/run" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-primary" type="submit" id="run-btn">🩺 Run deep check now</button>
+  </form>
+  <span class="muted small" id="run-hint">
+    {% if report %}last: {{ report.overall }} · {{ report.checked_at|timestamp }}{% else %}no check has run yet{% endif %}
+  </span>
+</div>
+
+<div class="panel">
+  <h2>Last report</h2>
+  {% if report %}
+  <p class="muted">
+    Overall:
+    {% if report.overall == 'ok' %}<span class="badge badge-ok">ok</span>
+    {% elif report.overall == 'degraded' %}<span class="badge badge-warn">degraded</span>
+    {% else %}<span class="badge badge-bad">{{ report.overall }}</span>{% endif %}
+    · {{ report.checked_at|timestamp }}
+  </p>
+  <table class="tbl">
+    <thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+    <tbody>
+    {% for name, ok, detail in report.checks %}
+      <tr>
+        <td>{{ check_names.get(name, name) }}</td>
+        <td>{% if ok %}<span class="badge badge-ok">ok</span>{% else %}<span class="badge badge-bad">fail</span>{% endif %}</td>
+        <td class="mono dim">{{ detail }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No report yet — run a check or wait for the periodic job.</p>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h2>History (last 20, 7-day retention)</h2>
+  {% if history %}
+  <table class="tbl">
+    <thead><tr><th>When (UTC)</th><th>Overall</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td class="mono">{{ h.when }}</td>
+        <td>
+          {% if h.overall == 'ok' %}<span class="badge badge-ok">ok</span>
+          {% elif h.overall == 'degraded' %}<span class="badge badge-warn">degraded</span>
+          {% else %}<span class="badge badge-bad">{{ h.overall }}</span>{% endif %}
+        </td>
+        <td class="mono dim clip" title="{{ h.details }}">{{ h.details }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">History fills up as the periodic health job runs.</p>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  var btn = document.getElementById('run-btn');
+  var hint = document.getElementById('run-hint');
+  var timer = null;
+  btn.closest('form').addEventListener('submit', function () {
+    btn.disabled = true; btn.textContent = '⏳ Running…';
+    timer = setInterval(function () {
+      fetch('/api/health/status').then(function (r) { return r.json(); })
+        .then(function (s) {
+          if (!s.running) { clearInterval(timer); location.reload(); }
+        }).catch(function () {});
+    }, 1500);
+    setTimeout(function () { clearInterval(timer); location.reload(); }, 120000);
+  });
+})();
+</script>
+{% endblock %}

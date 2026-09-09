@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Broadcast{% endblock %}
+{% block content %}
+<h1>Broadcast</h1>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>New broadcast</h2>
+    <form method="post" action="/broadcast/send" id="bc-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="text">Message (plain text, sent to every active user)</label>
+      <textarea id="text" name="text" rows="6" required maxlength="4000"
+                placeholder="Type the announcement…"></textarea>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit" id="bc-send">📣 Send to everyone</button>
+        <button class="btn btn-danger confirm" type="submit" id="bc-cancel"
+                form="bc-cancel-form" formaction="/broadcast/cancel" hidden>Stop</button>
+      </div>
+      <p class="muted small">~20 messages/second (Telegram flood limits). Users who blocked
+      the bot are marked blocked and skipped in future broadcasts.</p>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Progress</h2>
+    <div id="bc-progress">
+      <div class="progress-track"><div class="progress-bar" id="bc-bar"></div></div>
+      <table class="tbl kv">
+        <tr><td>Status</td><td id="bc-status">idle</td></tr>
+        <tr><td>Delivered</td><td id="bc-sent" class="mono">0</td></tr>
+        <tr><td>Blocked</td><td id="bc-blocked" class="mono">0</td></tr>
+        <tr><td>Failed</td><td id="bc-failed" class="mono">0</td></tr>
+        <tr><td>Total</td><td id="bc-total" class="mono">0</td></tr>
+        {% if state.error %}<tr><td>Error</td><td class="bad mono">{{ state.error }}</td></tr>{% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/broadcast/cancel" id="bc-cancel-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+</form>
+
+<script>
+(function () {
+  var state = {
+    running: {{ 'true' if state.running else 'false' }},
+    sent: {{ state.sent }}, blocked: {{ state.blocked }},
+    failed: {{ state.failed }}, total: {{ state.total }},
+    done: {{ 'true' if state.done else 'false' }}
+  };
+  var form = document.getElementById('bc-form');
+  var send = document.getElementById('bc-send');
+  var cancelBtn = document.getElementById('bc-cancel');
+  var els = {
+    status: document.getElementById('bc-status'),
+    sent: document.getElementById('bc-sent'),
+    blocked: document.getElementById('bc-blocked'),
+    failed: document.getElementById('bc-failed'),
+    total: document.getElementById('bc-total'),
+    bar: document.getElementById('bc-bar')
+  };
+  var lastDone = state.done && !state.running;
+
+  function paint(s) {
+    els.status.textContent = s.running ? 'running…' : (s.done ? 'done' : 'idle');
+    els.sent.textContent = s.sent;
+    els.blocked.textContent = s.blocked;
+    els.failed.textContent = s.failed;
+    els.total.textContent = s.total;
+    var pct = s.total ? Math.round(100 * (s.sent + s.blocked + s.failed) / s.total) : 0;
+    els.bar.style.width = pct + '%';
+    els.bar.classList.toggle('bar-done', !s.running && s.done);
+    if (s.running) { send.disabled = true; cancelBtn.hidden = false; }
+    else { send.disabled = false; cancelBtn.hidden = true; }
+  }
+
+  paint(state);
+  if (state.running || !lastDone) {
+    var timer = setInterval(function () {
+      fetch('/api/broadcast/status').then(function (r) { return r.json(); })
+        .then(function (s) {
+          paint(s);
+          if (!s.running && s.done) { clearInterval(timer); lastDone = true; }
+        }).catch(function () {});
+    }, 1000);
+  }
+})();
+</script>
+{% endblock %}

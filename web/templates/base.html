@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · Bypass Bot Admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="brand"><span class="brand-icon">⚡</span> Bypass Bot</div>
+    <a href="/" class="{{ 'active' if nav == 'overview' }}">📊 Overview</a>
+    <a href="/users" class="{{ 'active' if nav == 'users' }}">👥 Users</a>
+    <a href="/cache" class="{{ 'active' if nav == 'cache' }}">📦 Link cache</a>
+    <a href="/health" class="{{ 'active' if nav == 'health' }}">🩺 Health</a>
+    <a href="/broadcast" class="{{ 'active' if nav == 'broadcast' }}">📣 Broadcast</a>
+    <a href="/settings" class="{{ 'active' if nav == 'settings' }}">⚙️ Settings</a>
+    <div class="side-foot">
+      <div class="side-meta">{{ bot_name }} · v{{ version }}</div>
+      <a href="/logout" class="logout">Log out</a>
+    </div>
+  </nav>
+  <main class="content">
+    {% block content %}{% endblock %}
+    <footer class="foot">times shown in UTC · rendered {{ now }}</footer>
+  </main>
+</div>
+</body>
+</html>

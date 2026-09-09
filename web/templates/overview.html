@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+
+<div class="cards">
+  <div class="card"><div class="num">{{ users_total }}</div><div class="lbl">👥 Active users</div></div>
+  <div class="card"><div class="num">{{ premium }}</div><div class="lbl">⭐ Premium</div></div>
+  <div class="card"><div class="num">{{ users_blocked }}</div><div class="lbl">🚫 Blocked</div></div>
+  <div class="card"><div class="num">{{ today_bypass }}</div><div class="lbl">🔗 Bypasses today</div></div>
+  <div class="card"><div class="num">{{ today_shorten }}</div><div class="lbl">✂️ Shortens today</div></div>
+  <div class="card"><div class="num">{{ cache_size }}</div><div class="lbl">📦 Cached links</div></div>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="num">{{ bypass_total }}</div><div class="lbl">🔗 Bypasses all-time</div></div>
+  <div class="card"><div class="num">{{ shorten_total }}</div><div class="lbl">✂️ Shortens all-time</div></div>
+  <div class="card"><div class="num">{{ cache_hits }}<span class="dim"> / {{ cache_misses }}</span></div><div class="lbl">⚡ Cache hits / misses</div></div>
+  <div class="card"><div class="num">{{ denied }}</div><div class="lbl">🪙 Quota blocks</div></div>
+  <div class="card"><div class="num">{{ cancelled }}</div><div class="lbl">🚫 Cancelled bypasses</div></div>
+  <div class="card">
+    <div class="num">
+      {% if health_overall == 'ok' %}<span class="ok">✅</span>
+      {% elif health_overall == 'degraded' %}<span class="warn">⚠️</span>
+      {% elif health_overall == 'down' %}<span class="bad">❌</span>
+      {% else %}<span class="dim">?</span>{% endif %}
+    </div>
+    <div class="lbl">🩺 Health — {{ health_overall }}</div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Activity — last 14 days (UTC)</h2>
+  <div class="chart-wrap"><canvas id="activity-chart"></canvas></div>
+  <p class="muted small">Chart.js loads from a CDN — the table below always works offline.</p>
+  <table class="tbl chart-table" hidden>
+    <thead><tr><th>Day</th><th>Bypasses</th><th>Shortens</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Top users</h2>
+    {% if top_users %}
+    <table class="tbl">
+      <thead><tr><th>#</th><th>User</th><th>Links</th></tr></thead>
+      <tbody>
+      {% for row in top_users %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ '@' + row.username if row.username else (row.first_name or 'user') }}</td>
+          <td>{{ row.total }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No usage yet.</p>{% endif %}
+  </div>
+  <div class="panel">
+    <h2>Status</h2>
+    <table class="tbl kv">
+      <tr><td>Uptime</td><td>{{ uptime }}</td></tr>
+      <tr><td>Last health check</td><td>{{ health_when }}</td></tr>
+      <tr><td>Quota day resets</td><td>UTC midnight</td></tr>
+      <tr><td>Bot</td><td>{{ bot_name }}</td></tr>
+    </table>
+    <div class="btn-row">
+      <a class="btn" href="/users">Manage users →</a>
+      <a class="btn" href="/health">Run health check →</a>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+(function () {
+  var raw = {{ activity_json|safe }};
+  var t = document.querySelector('.chart-table tbody');
+  raw.forEach(function (r) {
+    t.insertAdjacentHTML('beforeend',
+      '<tr><td>' + r.day + '</td><td>' + r.bypass + '</td><td>' + r.shorten + '</td></tr>');
+  });
+  if (typeof Chart === 'undefined') {  // no CDN access -> show the table
+    document.querySelector('.chart-table').hidden = false;
+    document.querySelector('.chart-wrap').style.display = 'none';
+    return;
+  }
+  new Chart(document.getElementById('activity-chart'), {
+    type: 'line',
+    data: {
+      labels: raw.map(function (r) { return r.day.slice(5); }),
+      datasets: [
+        { label: 'Bypasses', data: raw.map(function (r) { return r.bypass; }),
+          borderColor: '#4f8cff', backgroundColor: 'rgba(79,140,255,.15)',
+          fill: true, tension: .35 },
+        { label: 'Shortens', data: raw.map(function (r) { return r.shorten; }),
+          borderColor: '#2ecc71', backgroundColor: 'rgba(46,204,113,.12)',
+          fill: true, tension: .35 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      plugins: { legend: { labels: { color: '#8b98ad' } } }
+    }
+  });
+})();
+</script>
+{% endblock %}

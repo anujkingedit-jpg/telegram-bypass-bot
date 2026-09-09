@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Runtime configuration</h2>
+    <table class="tbl kv">
+      <tr><td>Admins configured</td><td class="mono">{{ admins }}</td></tr>
+      <tr><td>Daily bypass quota</td><td class="mono">{{ cfg.daily_bypass_quota or '∞' }}</td></tr>
+      <tr><td>Daily shorten quota</td><td class="mono">{{ cfg.daily_shorten_quota or '∞' }}</td></tr>
+      <tr><td>Premium quota exemption</td><td>{{ 'on' if cfg.premium_exempt_quota else 'off' }}</td></tr>
+      <tr><td>Cooldown between links</td><td class="mono">{{ cfg.cooldown_seconds }}s</td></tr>
+      <tr><td>Cache TTL</td><td class="mono">{{ cfg.cache_ttl_hours }}h</td></tr>
+      <tr><td>Bypass timeout</td><td class="mono">{{ cfg.bypass_timeout_seconds }}s</td></tr>
+      <tr><td>Min shorten length</td><td class="mono">{{ cfg.min_shorten_length }} chars</td></tr>
+      <tr><td>Default language</td><td class="mono">{{ cfg.default_lang }}</td></tr>
+      <tr><td>Auto-update</td><td>{{ 'on' if cfg.auto_update else 'off' }}</td></tr>
+      <tr><td>Health check interval</td><td class="mono">{{ cfg.healthcheck_interval_minutes }} min</td></tr>
+    </table>
+    <p class="muted small">Change these in the <code>.env</code> file — the bot
+    restarts (systemd/Docker) picks them up automatically.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Deployment</h2>
+    <table class="tbl kv">
+      <tr><td>Dashboard</td><td>http://{{ cfg.web_host }}:{{ cfg.web_port }}/</td></tr>
+      <tr><td>Database</td><td class="mono">{{ cfg.db_path }} ({{ db_size }})</td></tr>
+      <tr><td>Bot uptime</td><td>since process start</td></tr>
+    </table>
+    <h2>Versions</h2>
+    <table class="tbl kv">
+      <tr><td>Bot</td><td class="mono">v{{ version }}</td></tr>
+      <tr><td>python-telegram-bot</td><td class="mono">{{ ptb }}</td></tr>
+      <tr><td>PyBypass</td><td class="mono">{{ pybypass }}</td></tr>
+      <tr><td>FastAPI / uvicorn</td><td class="mono">{{ fastapi }} / {{ uvicorn }}</td></tr>
+      <tr><td>Python</td><td class="mono">{{ python }}</td></tr>
+    </table>
+    <h2>Lifetime counters</h2>
+    <table class="tbl kv">
+      <tr><td>Health checks run</td><td class="mono">{{ stats.get('health_checks', 0) }}</td></tr>
+      <tr><td>Health failures</td><td class="mono">{{ stats.get('health_failures', 0) }}</td></tr>
+      <tr><td>Auto restarts</td><td class="mono">{{ stats.get('auto_restarts', 0) }}</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Environment variable reference</h2>
+  <details>
+    <summary>Click to expand the full .env reference</summary>
+    <table class="tbl">
+      <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">BOT_TOKEN</td><td class="mono">—</td><td>token from @BotFather (required)</td></tr>
+        <tr><td class="mono">ADMIN_IDS</td><td class="mono">—</td><td>comma-separated admin Telegram IDs</td></tr>
+        <tr><td class="mono">DB_PATH</td><td class="mono">data/bot.db</td><td>SQLite database path</td></tr>
+        <tr><td class="mono">DAILY_BYPASS_QUOTA</td><td class="mono">100</td><td>per-user daily bypasses (0 = unlimited)</td></tr>
+        <tr><td class="mono">DAILY_SHORTEN_QUOTA</td><td class="mono">200</td><td>per-user daily shortens (0 = unlimited)</td></tr>
+        <tr><td class="mono">PREMIUM_EXEMPT_QUOTA</td><td class="mono">true</td><td>premium users skip quotas</td></tr>
+        <tr><td class="mono">CACHE_TTL_HOURS</td><td class="mono">24</td><td>link cache lifetime</td></tr>
+        <tr><td class="mono">COOLDOWN_SECONDS</td><td class="mono">5</td><td>per-user anti-spam cooldown</td></tr>
+        <tr><td class="mono">MIN_SHORTEN_LENGTH</td><td class="mono">60</td><td>auto-shorten threshold</td></tr>
+        <tr><td class="mono">BYPASS_TIMEOUT_SECONDS</td><td class="mono">60</td><td>hard limit per bypass</td></tr>
+        <tr><td class="mono">MAX_LINKS_PER_MESSAGE</td><td class="mono">3</td><td>links handled per message</td></tr>
+        <tr><td class="mono">DEFAULT_LANG</td><td class="mono">en</td><td>fallback UI language (en / hi)</td></tr>
+        <tr><td class="mono">AUTO_UPDATE</td><td class="mono">false</td><td>auto-apply dependency upgrades</td></tr>
+        <tr><td class="mono">UPDATE_CHECK_INTERVAL_HOURS</td><td class="mono">24</td><td>PyPI check cadence</td></tr>
+        <tr><td class="mono">HEALTHCHECK_INTERVAL_MINUTES</td><td class="mono">30</td><td>self-diagnostics cadence</td></tr>
+        <tr><td class="mono">WEB_DASHBOARD_ENABLED</td><td class="mono">auto</td><td>on when WEB_ADMIN_PASSWORD is set</td></tr>
+        <tr><td class="mono">WEB_ADMIN_PASSWORD</td><td class="mono">—</td><td>dashboard login password</td></tr>
+        <tr><td class="mono">WEB_HOST</td><td class="mono">127.0.0.1</td><td>dashboard bind address</td></tr>
+        <tr><td class="mono">WEB_PORT</td><td class="mono">8080</td><td>dashboard port (falls back to $PORT)</td></tr>
+        <tr><td class="mono">WEB_SECRET_KEY</td><td class="mono">auto</td><td>session signing key (persisted otherwise)</td></tr>
+        <tr><td class="mono">LOG_LEVEL</td><td class="mono">INFO</td><td>DEBUG / INFO / WARNING / ERROR</td></tr>
+      </tbody>
+    </table>
+  </details>
+</div>
+{% endblock %}

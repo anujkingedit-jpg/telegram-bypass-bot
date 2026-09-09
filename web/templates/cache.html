@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Link cache{% endblock %}
+{% block content %}
+<h1>Link cache <span class="h-sub">{{ total }} entries</span></h1>
+
+<div class="cards">
+  <div class="card"><div class="num">{{ size }}</div><div class="lbl">📦 Entries</div></div>
+  <div class="card"><div class="num">{{ hits }}</div><div class="lbl">⚡ Total hits</div></div>
+  <div class="card"><div class="num">{{ ttl_hours }}h</div><div class="lbl">⏳ TTL</div></div>
+</div>
+
+<div class="toolbar">
+  <form method="get" action="/cache" class="inline search-form">
+    <input type="search" name="search" value="{{ search }}"
+           placeholder="Search original or result URL…">
+    <button class="btn" type="submit">Search</button>
+    {% if search %}<a class="btn btn-ghost" href="/cache">Reset</a>{% endif %}
+  </form>
+  <span class="toolbar-spacer"></span>
+  <form method="post" action="/cache/purge-expired" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" type="submit">🧹 Purge expired</button>
+  </form>
+  <form method="post" action="/cache/clear" class="inline confirm">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-danger" type="submit">🗑 Clear all</button>
+  </form>
+</div>
+
+<div class="panel">
+{% if rows %}
+<div class="table-scroll">
+<table class="tbl">
+  <thead><tr><th>Original</th><th>Result</th><th>Kind</th><th class="r">Hits</th><th>Age</th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+    <tr>
+      <td class="mono clip" title="{{ c.original_url }}">{{ c.original_url }}</td>
+      <td class="mono clip" title="{{ c.result_url }}">{{ c.result_url }}</td>
+      <td>
+        {% if c.kind == 'bypass' %}<span class="badge">bypass</span>
+        {% else %}<span class="badge badge-ok">shorten</span>{% endif %}
+      </td>
+      <td class="r mono">{{ c.hits }}</td>
+      <td class="dim">{{ c.age }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+  <p class="muted">Cache is empty{% if search %} for “{{ search }}”{% endif %}.</p>
+{% endif %}
+</div>
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% set qs = ('search=' ~ search ~ '&') %}
+  {% if page > 1 %}<a class="btn btn-mini" href="/cache?{{ qs }}page={{ page - 1 }}">← Prev</a>{% endif %}
+  <span class="pager-info">page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn btn-mini" href="/cache?{{ qs }}page={{ page + 1 }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
