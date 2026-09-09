@@ -1,0 +1,18 @@
+# Normalize line endings on commit, LF in the repo (git default advice)
+* text=auto eol=lf
+
+# Scripts must stay executable & LF (bash chokes on CRLF)
+*.sh   text eol=lf
+*.py   text eol=lf
+*.service text eol=lf
+Procfile text eol=lf
+
+# Binary-ish assets — no EOL games
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.zip  binary
+*.db   binary
+
+# GitHub linguist: templates are mostly HTML
+web/templates/*.html linguist-language=HTML

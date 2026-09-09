@@ -1,0 +1,9 @@
+venv/
+data/
+.env
+*.log
+__pycache__/
+*.pyc
+*.zip
+.git/
+.gitignore

@@ -1,0 +1,48 @@
+# ---- secrets & runtime data ----
+.env
+.env.local
+.env.*.local
+data/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+heartbeat.json
+*.log
+
+# ---- python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.python-version
+
+# ---- virtual environments ----
+venv/
+.venv/
+env/
+ENV/
+
+# ---- tooling caches ----
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.tox/
+
+# ---- editors / OS ----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ---- never commit test scratch files ----
+tests/tmp*/
