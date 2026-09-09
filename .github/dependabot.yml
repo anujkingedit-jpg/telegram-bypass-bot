@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # Python dependencies — weekly PyPI version checks.
+  # NOTE: requirements.txt is the *rollback baseline*; the bot's own
+  # auto-updater (/update) intentionally installs newer versions at runtime.
+  # Dependabot PRs keep the pinned baseline from rotting.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - dependencies
+
+  # GitHub Actions runners — keep workflow actions fresh
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci(deps)"
+    labels:
+      - dependencies
+      - github-actions
+
+  # Docker base image
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(docker)"
+    labels:
+      - dependencies

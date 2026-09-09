@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Smoke tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Byte-compile all modules (syntax check)
+        run: python -m compileall -q .
+
+      - name: Offline smoke tests (no network, no token)
+        run: python tests/smoke_test.py
+
+      - name: Import check (dummy token)
+        env:
+          BOT_TOKEN: "123456:TEST-TOKEN-FOR-CI-IMPORT-CHECK"
+          ADMIN_IDS: "1"
+        run: python -c "import bot; print('bot.py imports cleanly')"
+
+  live:
+    name: Live network tests (optional)
+    runs-on: ubuntu-latest
+    continue-on-error: true   # external services (is.gd/tinyurl) can hiccup
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Live smoke tests (is.gd / tinyurl / PyBypass / PyPI)
+        run: LIVE=1 python tests/smoke_test.py
