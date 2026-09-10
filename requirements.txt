@@ -13,10 +13,10 @@ requests>=2.34.2
 
 # Storage & configuration
 aiosqlite>=0.22.1
-python-dotenv>=1.0
+python-dotenv>=1.2.3
 
 # Web admin dashboard (v3) — embedded FastAPI/uvicorn server
-fastapi>=0.110
+fastapi>=0.141.1
 uvicorn>=0.52.4
 jinja2>=3.1
 python-multipart>=0.0.9
