@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 LABEL org.opencontainers.image.title="telegram-bypass-bot" \
       org.opencontainers.image.description="Telegram link bypass & shortener bot (PyBypass + python-telegram-bot)"
