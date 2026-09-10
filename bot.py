@@ -27,7 +27,7 @@ from telegram.ext import (
 )
 
 from config import APP_VERSION, load_config
-from db.database import Database
+from db.factory import create_database
 from handlers import admin, callbacks, commands, links
 from i18n import LANGUAGES, resolve_lang, tr
 from services import updater
@@ -113,10 +113,14 @@ async def purge_job(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def post_init(application) -> None:
     """Open the database, register shared services, menu, background jobs."""
-    db = Database(CFG.db_path)
-    await db.connect()
+    db = await create_database(CFG)
 
-    engine = BypassEngine(timeout=CFG.bypass_timeout_seconds)
+    engine = BypassEngine(
+        timeout=CFG.bypass_timeout_seconds,
+        api_resolvers=CFG.api_resolvers,
+        cf_breaker_threshold=CFG.cf_breaker_threshold,
+        cf_breaker_cooldown=CFG.cf_breaker_cooldown_minutes * 60,
+    )
     monitor = HealthMonitor(db, engine, CFG.heartbeat_path)
 
     application.bot_data.update({

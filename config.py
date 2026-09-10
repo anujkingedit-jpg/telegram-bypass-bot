@@ -71,9 +71,16 @@ class Config:
     web_port: int
     web_password: str
     web_secret_key: str
+    # v4 -------------------------------------------------------------
+    db_backend: str
+    mongodb_uri: str
+    mongodb_db: str
+    api_resolvers: bool
+    cf_breaker_threshold: int
+    cf_breaker_cooldown_minutes: int
 
 
-APP_VERSION = "3.0.0"
+APP_VERSION = "4.0.0"
 
 
 def _get_web_port(default: int = 8080) -> int:
@@ -127,4 +134,16 @@ def load_config() -> Config:
         web_host=(os.getenv("WEB_HOST") or "127.0.0.1").strip(),
         web_port=_get_web_port(),
         web_secret_key=(os.getenv("WEB_SECRET_KEY") or "").strip(),
+        # v4: pluggable storage backend (sqlite | mongodb)
+        db_backend=(os.getenv("DB_BACKEND") or
+                    ("mongodb" if (os.getenv("MONGODB_URI") or "").strip()
+                     else "sqlite")).strip().lower(),
+        mongodb_uri=(os.getenv("MONGODB_URI") or "").strip(),
+        mongodb_db=(os.getenv("MONGODB_DB") or "telegram_bypass_bot").strip(),
+        # v4: extra resolvers + Cloudflare shield
+        api_resolvers=_get_bool("API_RESOLVERS", True),
+        cf_breaker_threshold=_get_int("CF_BREAKER_THRESHOLD", 3, minimum=1),
+        cf_breaker_cooldown_minutes=_get_int(
+            "CF_BREAKER_COOLDOWN_MIN", 30, minimum=1
+        ),
     )

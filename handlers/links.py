@@ -26,6 +26,7 @@ from telegram.ext import ContextTypes
 from i18n import resolve_lang, tr
 from services.bypass_engine import BypassEngine, BypassError
 from services.shortener import ShortenError, shorten
+from utils.extended_sites import is_extended_shortener
 from utils.linkutils import extract_urls, hostname
 
 log = logging.getLogger(__name__)
@@ -154,6 +155,9 @@ _REASON_KEYS = {
     "needs_credentials": "reason_credentials",
     "unavailable": "reason_unavailable",
     "unsafe_url": "reason_unsafe",
+    "cloudflare": "reason_cloudflare",
+    "cloudflare_cooldown": "reason_cf_cooldown",
+    "resolver_failed": "reason_failed",
 }
 
 
@@ -214,6 +218,8 @@ async def _run_bypass(context, chat_id: int, user_id: int, url: str,
     except BypassError as exc:
         await db.stat_incr("failed")
         await db.user_incr(user_id, "failed_count")
+        if exc.reason.startswith("cloudflare"):
+            await db.stat_incr("cf_challenges")
         log.warning("bypass failed for %s: %s (%s)", url, exc.reason, exc.detail)
         reason = tr(lang, _REASON_KEYS.get(exc.reason, "reason_failed"))
         await _send_or_edit(
@@ -334,7 +340,7 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     urls = extract_urls(text)[: cfg.max_links_per_message]
     for url in urls:
-        if engine.is_bypassable(url):
+        if engine.is_bypassable(url) or is_extended_shortener(url):
             await _run_bypass(context, message.chat_id, user.id, url, lang)
         elif len(url) >= cfg.min_shorten_length:
             await _run_shorten(context, message.chat_id, user.id, url,
@@ -379,7 +385,7 @@ async def cmd_bypass(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
 
     engine = _engine(context)
-    if not engine.is_bypassable(url):
+    if not (engine.is_bypassable(url) or is_extended_shortener(url)):
         host = hostname(url) or url
         await message.reply_text(
             tr(lang, "not_shortener", host=html.escape(host)),

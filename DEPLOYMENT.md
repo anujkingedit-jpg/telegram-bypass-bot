@@ -32,6 +32,12 @@ Copy `.env.example` to `.env` and set:
 | `BOT_TOKEN` | — **required** | token from [@BotFather](https://t.me/BotFather) |
 | `ADMIN_IDS` | — | comma-separated admin user IDs ([@userinfobot](https://t.me/userinfobot)) |
 | `DB_PATH` | `data/bot.db` | SQLite file (use a persistent volume path in PaaS) |
+| `DB_BACKEND` | auto | `sqlite` / `mongodb` — defaults to `mongodb` when `MONGODB_URI` is set |
+| `MONGODB_URI` | — | e.g. `mongodb+srv://user:pass@cluster/?retryWrites=true` (Atlas) |
+| `MONGODB_DB` | `telegram_bypass_bot` | database name for the MongoDB backend |
+| `API_RESOLVERS` | `true` | adbypass.org fallback for Linkvertise-hard / AdMaven / Lootlink |
+| `CF_BREAKER_THRESHOLD` | `3` | consecutive Cloudflare blocks before a domain cools down |
+| `CF_BREAKER_COOLDOWN_MIN` | `30` | cooldown minutes for Cloudflare-blocked domains |
 | `CACHE_TTL_HOURS` | `24` | cache lifetime for bypass/shorten results |
 | `COOLDOWN_SECONDS` | `5` | anti-spam cooldown per user |
 | `MIN_SHORTEN_LENGTH` | `60` | auto-shorten threshold |
@@ -135,7 +141,49 @@ every 5 minutes. The built-in `HEALTHCHECK` fails if the file gets older
 than 15 minutes (bot hung or dead). Pair it with `--restart unless-stopped`
 (or compose's default restart policy) for self-healing.
 
-## 7. Railway
+## 7. Storage: MongoDB instead of SQLite
+
+SQLite is the default and needs nothing. To use MongoDB (e.g. when you
+run multiple replicas, or your PaaS has no persistent disk):
+
+1. Install the driver: `pip install motor` (or `pip install -r requirements.txt`
+   — it's included).
+2. Set the connection string in `.env`:
+
+   ```env
+   MONGODB_URI=mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/?retryWrites=true
+   MONGODB_DB=telegram_bypass_bot        # optional
+   ```
+
+   That's it — the backend switches automatically (you can force it with
+   `DB_BACKEND=sqlite` / `DB_BACKEND=mongodb`).
+
+**How it works:** `db/mongo.py` implements the exact same async interface
+as the SQLite store (users, link cache, stats, daily usage, health log),
+so quotas, the web dashboard and broadcasts behave identically. The
+connection is `ping`-verified at boot; a bad URI aborts startup with a
+clear error instead of crashing later. The health log is capped (500
+documents) so it can't grow forever.
+
+**Docker compose users:** add `MONGODB_URI` to the `environment:` block
+(or keep it in `.env`, which compose reads automatically) — the `bot-data`
+volume then only holds the heartbeat file.
+
+**Railway / Render:** create a MongoDB provider in the same project
+(Railway: *Database → MongoDB*; Render: a Render/Atlas MongoDB), copy the
+connection string into `MONGODB_URI`, and deploy — no persistent disk
+needed on the bot service anymore.
+
+**Docker (single container, local mongo):**
+
+```bash
+docker network create botnet
+docker run -d --name mongo --network botnet mongo:7
+docker run -d --network botnet -e BOT_TOKEN=... -e ADMIN_IDS=... \
+  -e MONGODB_URI=mongodb://mongo:27017/ <image>
+```
+
+## 8. Railway
 
 1. Push this folder to a Git repository.
 2. In Railway: **New Project → Deploy from GitHub repo** — `railway.json`
@@ -159,7 +207,7 @@ railway up
 railway volume add   # then set the mount path to /app/data
 ```
 
-## 8. Render
+## 9. Render
 
 1. Push the repo to GitHub/GitLab.
 2. Render dashboard: **New → Blueprint**, point at the repo — `render.yaml`
@@ -173,7 +221,7 @@ Notes: worker + disk requires a paid plan; on the free tier drop the
 `disk:` block and accept an ephemeral SQLite file. Health-change alerts
 still reach you via DM because they come from inside the bot.
 
-## 9. Any other platform (Kubernetes, Nomad, …)
+## 10. Any other platform (Kubernetes, Nomad, …)
 
 Run the Docker image (or `python bot.py` with the env vars) with:
 
@@ -182,7 +230,7 @@ Run the Docker image (or `python bot.py` with the env vars) with:
 * a restart policy (health-based if possible; see the heartbeat trick),
 * no inbound ports needed — the bot uses long polling only.
 
-## 10. Health monitoring & maintenance
+## 11. Health monitoring & maintenance
 
 **What is checked, how often:** every `HEALTHCHECK_INTERVAL_MINUTES`
 (default 30) the bot verifies: database responds, internet reachable,
@@ -207,7 +255,7 @@ On-demand: `/health` re-runs everything immediately and shows a report.
 
 **Admins must /start the bot once** so it can DM them alerts.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -217,11 +265,13 @@ On-demand: `/health` re-runs everything immediately and shows a report.
 | Health says `is.gd ❌` | is.gd outage; shortening falls back to tinyurl automatically |
 | Docker container `unhealthy` | `docker logs bypass-bot` — usually a hung process or DB volume permission |
 | No admin DMs received | admin never pressed /start on the bot |
+| Bypass fails with "Cloudflare … verification" | the site uses an interactive challenge no server can solve; open the link in a browser, pass the check, then re-send it |
+| Bypass fails with "temporarily blocked … verification loop" | the domain hit the circuit breaker (`CF_BREAKER_THRESHOLD` CF blocks in a row) — retry after the cooldown (`CF_BREAKER_COOLDOWN_MIN`) or raise the settings in `.env` |
 | Railway/Render lose users on deploy | no volume attached, or `DB_PATH` not inside the volume |
 | After auto-update the bot loops | loop guard already caps restarts to 1 per 4 h; roll back with `./install.sh` and set `AUTO_UPDATE=false` |
 | `BOT_TOKEN is not set` on start | `.env` missing or not readable by the service user |
 
-## 12. Security notes
+## 13. Security notes
 
 * `.env` holds the bot token — keep file permissions tight
   (`chmod 600 .env`, owned by the service user).

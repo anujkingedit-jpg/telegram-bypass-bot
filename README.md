@@ -1,21 +1,25 @@
 # Telegram Link Bypass & Shortener Bot
 
 [![CI](https://github.com/Exon101/telegram-bypass-bot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Exon101/telegram-bypass-bot/actions/workflows/ci.yml)
+[![Deploy Pages](https://github.com/Exon101/telegram-bypass-bot/actions/workflows/pages.yml/badge.svg)](https://github.com/Exon101/telegram-bypass-bot/actions/workflows/pages.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](requirements.txt)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.0.0-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.0.0-green.svg)](CHANGELOG.md)
+
+🌐 **Project page (GitHub Pages):** https://exon101.github.io/telegram-bypass-bot/
 
 A Telegram bot that **bypasses ad-shortened links** (droplink, gplinks,
 linkvertise, adfly, ouo, rocklinks, mediafire, gofile, pixeldrain and 40+
 more via [PyBypass](https://pypi.org/project/pybypass/)) and **shortens long
 URLs** (is.gd with custom aliases, tinyurl fallback).
 
-Built with **python-telegram-bot v22** (async), **aiosqlite** storage,
-per-user anti-spam, a TTL'd link cache, per-user stats & leaderboard, daily
-quotas with premium exemptions, a cancel button for long bypasses, a
-bilingual UI, periodic self-diagnostics, dependency auto-updates and an
-**embedded web admin dashboard** — deployable on **systemd, Docker,
-Railway or Render** (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+Built with **python-telegram-bot v22** (async), **SQLite or MongoDB**
+storage, per-user anti-spam, a TTL'd link cache, per-user stats &
+leaderboard, daily quotas with premium exemptions, a cancel button for
+long bypasses, a bilingual UI, periodic self-diagnostics, dependency
+auto-updates, an **embedded web admin dashboard** and a **Cloudflare
+verification-loop shield** — deployable on **systemd, Docker, Railway or
+Render** (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ---
 
@@ -24,11 +28,13 @@ Railway or Render** (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 | Feature | Detail |
 |---|---|
 | 🪄 Auto-detect (private chat) | Paste a link — bypassable shorteners get bypassed, long plain URLs get shortened |
-| ✅ Bypass | 47 bypassers / 83 URL patterns from PyBypass: droplink, gplinks, linkvertise, adfly, ouo, rocklinks, tinyurl, mediafire, gofile, pixeldrain, streamtape, sharer.pw … |
+| ✅ Bypass | 47 PyBypass bypassers / 83 URL patterns + a **558-rule extended domain database** (from the bypass-shortlinks userscript ecosystem): droplink, gplinks, linkvertise, adfly, ouo, rocklinks, tinyurl, mediafire, gofile, pixeldrain, streamtape, shrinkme, softurl, mega4upload, upfiles … |
+| 🚀 Extra resolvers | Linkvertise `?r=` links decode **offline via base64** (no request at all); Linkvertise-hard / AdMaven / Lootlink fall back to the adbypass.org API (optional, `API_RESOLVERS`) |
+| 🛡️ Cloudflare shield | Challenge pages detected process-wide, failures classified as *cloudflare* (not vague network errors), per-domain circuit breaker fails fast while a site cools down — no more verification loops (see below) |
 | ✂️ Shorten | is.gd (supports `custom alias`) with tinyurl fallback — no API keys needed |
 | ❌ Cancel button | Long bypasses show a live status message with Cancel; only the requester (or an admin) can press it |
 | 📋 Copy button | Every result ships with a one-tap copy button |
-| ⚡ Link cache | SQLite-backed; repeat links resolve instantly; TTL-purged every 30 min |
+| ⚡ Link cache | SQLite/MongoDB-backed; repeat links resolve instantly; TTL-purged every 30 min |
 | 👥 Group support | `/bypass` and `/shorten` work in groups (auto-mode stays off to avoid spam) |
 | 🛡 Anti-spam | Per-user cooldown (configurable), admins exempt |
 | 👤 Per-user stats | `/mystats` (bypasses, shortens, cache hits, rank, member since) + `/top` leaderboard |
@@ -60,6 +66,39 @@ Railway or Render** (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 | `/setquota <id> <b> <s>` | admin | Per-user daily limits (`0` = unlimited, `/setquota <id> reset`) |
 | `/setpremium <id> [on\|off]` | admin | Toggle a user's quota exemption |
 
+## How the Cloudflare verification loop is prevented
+
+Shorteners fronted by Cloudflare answer with a challenge (HTTP 403 +
+`cf-mitigated: challenge`, or a soft 200 “Just a moment…” page). Naive
+retry-based bypassers bounce between the challenge and the target forever —
+the *verification loop*. This bot treats Cloudflare as a first-class failure
+mode:
+
+1. **Detect** — the hardened `requests` patch inspects every response
+   (headers first, then body markers only for Cloudflare-edge replies) and
+   records challenged hosts in a global registry (`services/cfshield.py`).
+2. **Classify** — when a bypass fails on a host that served challenges,
+   the user gets a precise *“Cloudflare verification can’t be solved from a
+   server”* message instead of a generic network error.
+3. **Circuit-break** — after `CF_BREAKER_THRESHOLD` consecutive
+   Cloudflare-blocked resolutions (default 3) the domain cools down for
+   `CF_BREAKER_COOLDOWN_MIN` minutes (default 30); further bypasses fail
+   fast with a *“temporarily blocked, retry later”* reason instead of
+   hammering the challenge in a loop. A single success resets the streak.
+
+Bonus: any Cloudflare-loop retry the engine performs uses exponential
+backoff (never a tight loop), and Linkvertise links carrying `?r=` never
+hit the network at all.
+
+## Storage: SQLite (default) or MongoDB
+
+Set `MONGODB_URI` and the bot switches to MongoDB automatically
+(`DB_BACKEND` then defaults to `mongodb`; explicit `DB_BACKEND=sqlite`
+forces SQLite). The Mongo backend (`db/mongo.py`, motor driver) implements
+the exact same async interface — quotas, cache, dashboard and stats work
+unchanged, health log is capped, and a failed connection aborts the boot
+with a clean error. Install the driver with `pip install motor`.
+
 ## Web admin dashboard
 
 Set `WEB_ENABLED=true` **and** `WEB_PASSWORD=...` in `.env`, restart the bot,
@@ -85,8 +124,13 @@ telegram-bypass-bot/
 ├── config.py              # .env-driven configuration
 ├── i18n.py                # UI string catalogs (en / hi) + helpers
 ├── db/database.py         # aiosqlite: users / link_cache / stats / user_usage (+ v1→v3 migrations)
+├── db/mongo.py            # MongoDB backend (motor) — same interface
+├── db/factory.py          # storage backend selection (sqlite | mongodb)
 ├── services/
-│   ├── bypass_engine.py   # PyBypass wrapper: thread pool, timeout, UA patch
+│   ├── bypass_engine.py   # PyBypass wrapper: thread pool, timeout, UA patch,
+│   │                      #   CF classification + circuit breaker
+│   ├── cfshield.py        # Cloudflare detection / loop guard / breaker
+│   ├── resolvers.py       # Linkvertise ?r= fast path + adbypass.org fallback
 │   ├── shortener.py       # is.gd + tinyurl fallback
 │   ├── cache.py           # TTL'd link cache
 │   ├── users.py           # user store for stats / broadcast
@@ -103,13 +147,15 @@ telegram-bypass-bot/
 │   ├── templates/         # Jinja2 pages (overview/users/cache/health/broadcast/settings)
 │   └── static/style.css   # dashboard stylesheet
 ├── utils/                 # URL extraction + rate limiter
-├── tests/smoke_test.py    # 114 offline checks (+ LIVE=1 adds 5 network checks)
+│   └── extended_sites.py  # 558-rule shortener domain database (generated)
+├── docs/index.html        # GitHub Pages project page (3D animated)
+├── tests/smoke_test.py    # 162 offline checks (+ LIVE=1 adds 5 network checks)
 ├── install.sh             # venv + pinned deps setup
 ├── update.sh              # upgrade deps to latest (rollback = install.sh)
 ├── bypass-bot.service     # systemd unit (Restart=always)
 ├── Dockerfile, docker-compose.yml, .dockerignore
 ├── railway.json, Procfile, render.yaml
-├── .github/               # CI workflow, issue & PR templates, dependabot
+├── .github/               # CI workflow, Pages deploy, issue/PR templates, dependabot
 ├── .env.example           # configuration template
 ├── DEPLOYMENT.md          # full deployment guide for every target
 └── CHANGELOG.md, SECURITY.md, CONTRIBUTING.md, LICENSE, Makefile

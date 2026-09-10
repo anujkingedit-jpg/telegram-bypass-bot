@@ -62,6 +62,9 @@ def _make_cfg(**over):
         heartbeat_path="hb", daily_bypass_quota=3, daily_shorten_quota=5,
         premium_exempt_quota=True, web_enabled=False, web_host="127.0.0.1",
         web_port=8080, web_password="", web_secret_key="",
+        db_backend="sqlite", mongodb_uri="", mongodb_db="tbb_test",
+        api_resolvers=False, cf_breaker_threshold=3,
+        cf_breaker_cooldown_minutes=30,
     )
     base.update(over)
     return Config(**base)
@@ -737,18 +740,264 @@ async def test_live_dashboard_server() -> None:
         await db.close()
 
 
+def test_cfshield() -> None:
+    print("services.cfshield (Cloudflare detection / loop guard / breaker)")
+    from services.cfshield import (
+        CFWatch,
+        DomainBreaker,
+        LoopGuard,
+        backoff_seconds,
+        is_cf_challenge,
+    )
+
+    # --- detection -------------------------------------------------------
+    check("cf: header challenge detected",
+          is_cf_challenge(403, {"cf-mitigated": "challenge"}, "x"))
+    check("cf: 403 + body markers detected",
+          is_cf_challenge(403, {}, "please Just a moment..."))
+    check("cf: soft 200 challenge detected (gplinks style)",
+          is_cf_challenge(200, {"server": "cloudflare"},
+                          "var x = '/cdn-cgi/challenge-platform/h/b.js'"))
+    check("cf: turnstile marker detected",
+          is_cf_challenge(200, {}, "iframe src challenges.cloudflare.com"))
+    check("cf: clean page not flagged",
+          not is_cf_challenge(200, {}, "hello world, welcome to my site"))
+    check("cf: 500 without markers not flagged",
+          not is_cf_challenge(500, {}, "server error"))
+
+    # --- loop guard ------------------------------------------------------
+    guard = LoopGuard(max_visits=3)
+    check("loop: first visit ok", not guard.register("u"))
+    check("loop: second visit ok", not guard.register("u"))
+    check("loop: third visit aborts", guard.register("u"))
+
+    # --- circuit breaker --------------------------------------------------
+    breaker = DomainBreaker(threshold=3, cooldown_seconds=120.0)
+    check("breaker: clean host not blocked", not breaker.is_blocked("a.co"))
+    breaker.record("a.co", True)
+    breaker.record("a.co", True)
+    check("breaker: two strikes below threshold", not breaker.is_blocked("a.co"))
+    breaker.record("a.co", True)
+    check("breaker: opens at threshold", breaker.is_blocked("a.co"))
+    st = breaker.status("a.co")
+    check("breaker: status reports streak", st["streak"] == 3)
+    check("breaker: retry_in within cooldown", 0 < st["retry_in"] <= 120)
+    breaker.record("a.co", False)
+    check("breaker: success resets", not breaker.is_blocked("a.co"))
+
+    # cooldown expiry: simulate by manipulating time
+    breaker2 = DomainBreaker(threshold=1, cooldown_seconds=10.0)
+    breaker2.record("b.co", True)
+    check("breaker2: opens immediately", breaker2.is_blocked("b.co"))
+    import time as _t
+    now = _t.monotonic()
+    check("breaker2: expired cooldown reopens",
+          not breaker2.is_blocked("b.co", now=now + 11))
+
+    # --- CFWatch ----------------------------------------------------------
+    watch = CFWatch(remember_seconds=60)
+    check("watch: unseen host", not watch.seen("ouo.io"))
+    watch.record("ouo.io")
+    check("watch: seen host after record", watch.seen("ouo.io"))
+    check("watch: different host still unseen", not watch.seen("gplinks.co"))
+    check("watch: stats snapshot", "ouo.io" in watch.stats())
+
+    # --- backoff ----------------------------------------------------------
+    check("backoff: grows exponentially", backoff_seconds(3) > backoff_seconds(1))
+    check("backoff: capped", backoff_seconds(20) <= 8.0)
+
+
+def test_resolvers() -> None:
+    print("services.resolvers (fast path / adbypass parser)")
+    import base64
+
+    from services.resolvers import (
+        RESOLVED_TEXT_RE,
+        linkvertise_fast_path,
+        resolver_family,
+    )
+
+    target = "https://example.com/file.zip"
+    token = base64.b64encode(target.encode()).decode()
+    check("fast: linkvertise r= decodes",
+          linkvertise_fast_path(f"https://linkvertise.com/9/abc?r={token}")
+          == target)
+    # urlsafe alphabet + missing padding
+    token2 = base64.urlsafe_b64encode(target.encode()).decode().rstrip("=")
+    check("fast: urlsafe & unpadded decodes",
+          linkvertise_fast_path(
+              f"https://linkvertise.com/9/abc?r={token2}") == target)
+    check("fast: no r param -> None",
+          linkvertise_fast_path("https://linkvertise.com/9/abc") is None)
+    check("fast: garbage r -> None",
+          linkvertise_fast_path("https://linkvertise.com/9/abc?r=%%%") is None)
+    check("fast: r not a url -> None",
+          linkvertise_fast_path(
+              "https://linkvertise.com/9/abc?r="
+              + base64.b64encode(b"not a url").decode()) is None)
+    check("fast: non-linkvertise -> None",
+          linkvertise_fast_path(f"https://example.com/?r={token}") is None)
+
+    check("family: linkvertise", resolver_family(
+        "https://linkvertise.com/9/abc") == "linkvertise")
+    check("family: lootlink", resolver_family(
+        "https://loot-link.com/s?x=1") == "loot")
+    check("family: admaven", resolver_family(
+        "https://mdlinkshub.com/s?x=1") == "admaven")
+    check("family: unknown", resolver_family("https://example.com/") is None)
+
+    fake_html = ('<p>The resolved url is: https://mega.nz/file/x#key</p>')
+    m = RESOLVED_TEXT_RE.search(fake_html)
+    check("adbypass: parser extracts resolved url",
+          m is not None and m.group(1) == "https://mega.nz/file/x#key")
+
+
+def test_extended_sites() -> None:
+    print("utils.extended_sites (558-rule domain database)")
+    from utils.extended_sites import (
+        extended_domain_count,
+        is_extended_shortener,
+    )
+
+    total = extended_domain_count()
+    check("ext: rule database loaded", total >= 500)
+    hits = [
+        "https://droplink.co/x", "https://softurl.in/x",
+        "https://shrinkme.io/x", "https://mega4upload.net/f",
+        "https://sub.gplinks.co/x", "https://quickeemail.com/x",
+        "https://bstlar.com/x", "https://ouo.io/x",
+        "https://go.clk.sh/abc", "https://upfiles.app/x",
+    ]
+    check("ext: all sample shorteners recognised",
+          all(is_extended_shortener(u) for u in hits))
+    misses = ["https://example.com/x", "https://google.com",
+              "https://wikipedia.org/wiki/X", "https://openai.com"]
+    check("ext: plain sites not flagged",
+          not any(is_extended_shortener(u) for u in misses))
+    check("ext: junk input safe", not is_extended_shortener("not a url"))
+    check("ext: empty input safe", not is_extended_shortener(""))
+
+
+async def test_engine_cf() -> None:
+    print("bypass_engine v4 (CF classification / breaker / fast path)")
+    import base64
+
+    import services.bypass_engine as be_mod
+    from services.bypass_engine import BypassEngine, BypassError
+
+    target = "https://example.com/target.zip"
+    token = base64.b64encode(target.encode()).decode()
+    engine = BypassEngine(api_resolvers=False,
+                          cf_breaker_threshold=2, cf_breaker_cooldown=60)
+
+    # 1) fast path works end-to-end (no network, no PyBypass call)
+    direct = await engine.bypass(f"https://linkvertise.com/5/x?r={token}")
+    check("engine: linkvertise fast path returns target", direct == target)
+
+    # 2) CF classification: pretend PyBypass failed while the host served
+    #    challenges (simulate via CFWatch + a failing PyBypass stub)
+    engine2 = BypassEngine(api_resolvers=False,
+                           cf_breaker_threshold=2, cf_breaker_cooldown=60)
+    be_mod.CF_WATCH.record("ouo.io")
+    original = be_mod._pybypass_call
+    # patch the sync entry used inside the worker thread
+    be_mod._pybypass_call = lambda _u: (_ for _ in ()).throw(
+        be_mod.UrlConnectionError("403"))
+    try:
+        await engine2.bypass("https://ouo.io/abc")
+        check("engine: CF failure raised", False)
+    except BypassError as exc:
+        check("engine: CF failure classified as cloudflare",
+              exc.reason == "cloudflare")
+    finally:
+        be_mod._pybypass_call = original
+
+    # 3) breaker now open for ouo.io (threshold 2) -> fast-fail
+    be_mod.CF_WATCH.record("ouo.io")
+    try:
+        await engine2.bypass("https://ouo.io/abc")
+        check("engine: second CF failure raised", False)
+    except BypassError as exc:
+        check("engine: second failure also cloudflare",
+              exc.reason == "cloudflare")
+    try:
+        await engine2.bypass("https://ouo.io/other")
+        check("engine: breaker blocks third attempt", False)
+    except BypassError as exc:
+        check("engine: breaker fast-fails with cloudflare_cooldown",
+              exc.reason == "cloudflare_cooldown")
+
+    # 4) is_bypassable covers the fast path even without PyBypass patterns
+    check("engine: is_bypassable true for r= link",
+          engine.is_bypassable(f"https://linkvertise.com/5/x?r={token}"))
+
+
+async def test_mongo_backend() -> None:
+    print("db.mongo + db.factory (MongoDB backend, offline checks)")
+    import inspect
+
+    from db.database import Database
+    from db.factory import backend_name, create_database
+    from db.mongo import MOTOR_AVAILABLE, MongoDatabase
+
+    # interface parity: every sqlite Database method exists on MongoDatabase
+    sqlite_methods = {
+        name for name, _ in inspect.getmembers(Database, inspect.isfunction)
+        if not name.startswith("_")
+    }
+    mongo_methods = {
+        name for name, _ in inspect.getmembers(MongoDatabase,
+                                               inspect.isfunction)
+        if not name.startswith("_")
+    }
+    missing = sqlite_methods - mongo_methods - {"conn"}
+    check("mongo: full interface parity", not missing,
+          f"missing: {sorted(missing)}" if missing else "ok")
+
+    # factory: sqlite default when no URI configured
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = _make_cfg(db_path=os.path.join(tmp, "f.db"))
+        db = await create_database(cfg)
+        check("factory: sqlite by default", type(db).__name__ == "Database")
+        await db.close()
+
+    cfg2 = _make_cfg(db_backend="sqlite")
+    check("factory: backend_name sqlite", backend_name(cfg2) == "SQLite")
+
+    if MOTOR_AVAILABLE:
+        cfg3 = _make_cfg(db_backend="mongodb", mongodb_uri="mongodb://127.0.0.1:27019",
+                         mongodb_db="tbb_test")
+        try:
+            db3 = await create_database(cfg3)
+            await db3.close()
+            check("factory: unexpected local mongo found (skipping)", True)
+        except RuntimeError as exc:
+            check("factory: unreachable mongo raises clean RuntimeError",
+                  "MongoDB connection failed" in str(exc))
+        except Exception as exc:  # noqa: BLE001
+            check("factory: mongo error type", False, repr(exc))
+    else:
+        # motor absent -> import error surfaced cleanly
+        check("mongo: motor optional (not installed here)", True)
+
+
 def main() -> None:
     print(f"smoke_test.py — offline mode"
           f"{' + LIVE' if os.getenv('LIVE') else ''}\n")
     test_linkutils()
     test_engine_detection()
     test_i18n()
+    test_cfshield()
+    test_resolvers()
+    test_extended_sites()
     asyncio.run(test_database())
     asyncio.run(test_migration())
     asyncio.run(test_database_v3())
     asyncio.run(test_quota_service())
     test_rate_limiter()
     test_updater_offline()
+    asyncio.run(test_engine_cf())
+    asyncio.run(test_mongo_backend())
     asyncio.run(test_cancel_semantics())
     asyncio.run(test_health_offline())
     asyncio.run(test_dashboard())

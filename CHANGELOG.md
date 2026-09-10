@@ -4,6 +4,58 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] — 2026-09-10
+
+### Added
+- **Cloudflare verification-loop shield** (`services/cfshield.py`):
+  - Process-wide challenge detection: `cf-mitigated: challenge` header,
+    403/429/503 + body markers ("Just a moment…", `challenge-platform`,
+    `challenges.cloudflare.com`, turnstile), and soft 200 challenge pages
+    (gplinks-style) — fed by the hardened `requests` patch.
+  - Failures on challenged hosts are classified as `cloudflare` with a
+    clear, actionable user message (en + hi) instead of a vague network
+    error; `cf_challenges` counter in `/stats`.
+  - Per-domain **circuit breaker**: `CF_BREAKER_THRESHOLD` consecutive CF
+    blocks (default 3) cool a domain down for `CF_BREAKER_COOLDOWN_MIN`
+    minutes (default 30) — further bypasses fail fast with
+    `cloudflare_cooldown` instead of looping. Success resets the streak.
+  - `LoopGuard` + exponential backoff helpers for the engine's own fetches.
+- **Extra resolvers** (`services/resolvers.py`, ported from the
+  bypass-shortlinks userscript ecosystem):
+  - Linkvertise `?r=<base64>` links resolve **offline** — zero requests,
+    works even when the site is Cloudflared; `is_bypassable()` covers them.
+  - Best-effort fallback through the adbypass.org / bypass.city API for
+    Linkvertise-hard, AdMaven and Lootlink links (`API_RESOLVERS`, default
+    on; runs behind the same worker-thread + outer timeout).
+- **Extended domain database** (`utils/extended_sites.py`, generated):
+  558 rules (180 literal hosts + 378 regex fragments) from
+  nOneCode4u/bypass-shortlinks — private-chat auto-detect and `/bypass`
+  now recognise droplink, softurl.in, shrinkme, mega4upload, upfiles,
+  quickeemail, bstlar, clk.sh and ~500 more domains beyond PyBypass's
+  83 patterns.
+- **MongoDB storage backend** (`db/mongo.py` + `db/factory.py`):
+  - Set `MONGODB_URI` (optionally `MONGODB_DB`) and the bot switches from
+    SQLite automatically — same async interface, same quotas/cache/
+    dashboard/stats, motor driver, capped health log, eager `ping` at
+    boot; `DB_BACKEND=sqlite|mongodb` for explicit control.
+- **GitHub Pages project page** (`docs/index.html` +
+  `.github/workflows/pages.yml`): 3D animated landing page (Three.js
+  "link-maze" scene, glassmorphism, scroll reveals) explaining the bot,
+  the bypass pipeline and the Cloudflare shield; auto-deploys on pushes
+  to `docs/`.
+- `cloudscraper` (optional dep) noted for legacy-CF retry; engine
+  degrades gracefully without it.
+
+### Changed
+- `services/bypass_engine.py`: bypass flow is now
+  breaker-check → fast-path → PyBypass → CF classification →
+  resolver fallback → typed error; hardened session patch records
+  challenge responses in `CFWatch`.
+- `bot.py` constructs the database via `db.factory.create_database`
+  (backend-agnostic) and passes the CF shield settings to the engine.
+- Tests: 162 offline checks (48 new: cfshield, resolvers, extended
+  domains, engine CF classification, Mongo backend parity/factory).
+
 ## [3.0.0] — 2026-09-09
 
 ### Added
