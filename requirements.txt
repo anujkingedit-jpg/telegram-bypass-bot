@@ -12,7 +12,7 @@ beautifulsoup4>=4.11.1
 requests>=2.31.0
 
 # Storage & configuration
-aiosqlite>=0.20
+aiosqlite>=0.22.1
 python-dotenv>=1.0
 
 # Web admin dashboard (v3) — embedded FastAPI/uvicorn server
