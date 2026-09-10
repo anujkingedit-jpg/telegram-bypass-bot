@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Link Bypass &amp; Shortener Bot</title>
+<meta name="description" content="A Telegram bot that bypasses ad-shortened links (droplink, gplinks, linkvertise, 40+ networks) and shortens long URLs — async, hardened, Cloudflare-loop-proof.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<style>
+:root{
+  --bg:#070b14; --bg2:#0b1120; --card:rgba(255,255,255,.045);
+  --line:rgba(255,255,255,.09); --txt:#e8eefc; --muted:#93a4c3;
+  --cyan:#22d3ee; --violet:#a78bfa; --green:#34d399; --red:#f87171; --amber:#fbbf24;
+  --grad:linear-gradient(135deg,#22d3ee,#a78bfa);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow-x:hidden;line-height:1.65}
+::selection{background:rgba(34,211,238,.35)}
+a{color:var(--cyan);text-decoration:none}
+
+/* ---------- 3D canvas hero ---------- */
+#scene-wrap{position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(1200px 600px at 70% -10%,rgba(167,139,250,.16),transparent 60%),
+  radial-gradient(900px 500px at 10% 20%,rgba(34,211,238,.12),transparent 60%),var(--bg)}
+#scene{position:fixed;inset:0;z-index:-1;opacity:.9}
+.grain{position:fixed;inset:0;z-index:-1;opacity:.05;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E")}
+
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--muted);background:var(--card);backdrop-filter:blur(8px)}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.4}}
+
+/* ---------- hero ---------- */
+header.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;position:relative}
+.hero h1{font-size:clamp(2.2rem,6vw,4.2rem);font-weight:800;line-height:1.12;margin:26px 0 14px;perspective:800px}
+.hero h1 .fx{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block;transform-style:preserve-3d;animation:tiltTitle 7s ease-in-out infinite}
+@keyframes tiltTitle{0%,100%{transform:rotateX(0) rotateY(0)}50%{transform:rotateX(7deg) rotateY(-7deg)}}
+.hero p.sub{color:var(--muted);max-width:640px;font-size:clamp(1rem,2vw,1.2rem)}
+.cta{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap;justify-content:center}
+.btn{padding:13px 26px;border-radius:14px;font-weight:600;font-size:15px;border:1px solid var(--line);transition:transform .25s,box-shadow .25s,background .25s;display:inline-flex;gap:9px;align-items:center}
+.btn:hover{transform:translateY(-3px)}
+.btn.primary{background:var(--grad);color:#04101a;border:none;box-shadow:0 10px 34px rgba(34,211,238,.32)}
+.btn.ghost{background:var(--card);color:var(--txt);backdrop-filter:blur(8px)}
+.btn.ghost:hover{border-color:var(--cyan)}
+.stats{display:flex;gap:12px;margin-top:44px;flex-wrap:wrap;justify-content:center}
+.stat{padding:10px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
+.stat b{font-size:1.25rem;color:var(--cyan)}
+.stat span{color:var(--muted);font-size:.8rem}
+.scroll-hint{position:absolute;bottom:28px;color:var(--muted);font-size:22px;animation:bounce 2s infinite}
+@keyframes bounce{50%{transform:translateY(8px)}}
+
+/* ---------- sections ---------- */
+section{padding:96px 0}
+.sec-tag{color:var(--cyan);font-weight:700;letter-spacing:.22em;font-size:.78rem;text-transform:uppercase}
+h2{font-size:clamp(1.7rem,4vw,2.5rem);margin:10px 0 16px;font-weight:800}
+.lead{color:var(--muted);max-width:720px;margin-bottom:44px}
+
+/* ---------- flow steps ---------- */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;perspective:1200px}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 22px;backdrop-filter:blur(10px);transform-style:preserve-3d;transition:transform .4s cubic-bezier(.2,.8,.3,1),box-shadow .4s;cursor:default}
+.step:hover{transform:translateY(-8px) rotateX(6deg) rotateY(-4deg) scale(1.02);box-shadow:0 24px 50px rgba(0,0,0,.45)}
+.step .num{position:absolute;top:-16px;left:18px;width:34px;height:34px;border-radius:11px;background:var(--grad);color:#04101a;display:flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 8px 22px rgba(34,211,238,.4);transform:translateZ(30px)}
+.step h3{margin:12px 0 8px;font-size:1.05rem}
+.step p{color:var(--muted);font-size:.86rem}
+.step .icon{font-size:1.9rem;transform:translateZ(24px);display:inline-block}
+@media(max-width:900px){.flow{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.flow{grid-template-columns:1fr}}
+
+/* ---------- feature cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.f{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;backdrop-filter:blur(9px);transition:transform .35s,box-shadow .35s,border-color .35s}
+.f:hover{transform:translateY(-6px);border-color:rgba(34,211,238,.45);box-shadow:0 18px 44px rgba(0,0,0,.4)}
+.f .ic{font-size:1.6rem;margin-bottom:12px}
+.f h3{font-size:1rem;margin-bottom:8px}
+.f p{color:var(--muted);font-size:.85rem}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+
+/* ---------- CF shield special ---------- */
+.cf{background:linear-gradient(160deg,rgba(251,191,36,.07),rgba(248,113,113,.05)),var(--bg2);border:1px solid rgba(251,191,36,.25);border-radius:24px;padding:44px;position:relative;overflow:hidden}
+.cf:before{content:'';position:absolute;top:-40%;right:-20%;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(248,113,113,.14),transparent 65%)}
+.cf h2{color:var(--amber)}
+.cf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+.cf-item{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:18px}
+.cf-item b{color:var(--amber);display:block;margin-bottom:6px}
+.cf-item span{color:var(--muted);font-size:.84rem}
+@media(max-width:800px){.cf-grid{grid-template-columns:1fr}}
+
+/* ---------- commands ---------- */
+.cmd{display:flex;gap:14px;padding:13px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:9px;align-items:baseline;transition:border-color .3s}
+.cmd:hover{border-color:rgba(167,139,250,.5)}
+.cmd code{font-family:'Cascadia Code',Consolas,monospace;color:var(--violet);font-size:.9rem;min-width:150px}
+.cmd span{color:var(--muted);font-size:.86rem}
+.cmd .who{margin-left:auto;font-size:.7rem;color:#04101a;background:var(--cyan);padding:2px 10px;border-radius:99px;font-weight:700;white-space:nowrap}
+.cmd .who.adm{background:var(--amber)}
+
+/* ---------- storage ---------- */
+.store{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.store>div{border:1px solid var(--line);border-radius:18px;padding:26px;background:var(--card);backdrop-filter:blur(9px)}
+.store h3{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.store p{color:var(--muted);font-size:.88rem}
+.store code{background:rgba(34,211,238,.1);padding:2px 7px;border-radius:6px;font-size:.8rem;color:var(--cyan)}
+@media(max-width:720px){.store{grid-template-columns:1fr}}
+
+/* ---------- deploy chips ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:12px}
+.chip{padding:11px 20px;border-radius:999px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(8px);display:flex;gap:8px;align-items:center;font-weight:600;font-size:.9rem;transition:transform .3s,border-color .3s}
+.chip:hover{transform:translateY(-3px) scale(1.04);border-color:var(--cyan)}
+
+footer{border-top:1px solid var(--line);padding:40px 0;margin-top:40px;color:var(--muted);font-size:.85rem;text-align:center}
+footer .heart{color:var(--red)}
+</style>
+</head>
+<body>
+
+<div id="scene-wrap"></div>
+<canvas id="scene"></canvas>
+<div class="grain"></div>
+
+<!-- ================= HERO ================= -->
+<header class="hero">
+  <span class="badge"><span class="dot"></span> v4.0 &middot; Cloudflare-loop-proof &middot; 558+ domains</span>
+  <h1>Telegram <span class="fx">Link Bypass</span> &amp;<br>Shortener Bot</h1>
+  <p class="sub">Paste an ad-shortened link — droplink, gplinks, linkvertise, ouo, rocklinks and <b>40+ networks</b> — and the bot cracks it to the direct URL. Paste a long URL and it comes back tiny. All in chat, with copy buttons.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Exon101/telegram-bypass-bot" target="_blank" rel="noopener">★ Star on GitHub</a>
+    <a class="btn ghost" href="https://github.com/Exon101/telegram-bypass-bot/blob/main/DEPLOYMENT.md" target="_blank" rel="noopener">🚀 Deployment guide</a>
+    <a class="btn ghost" href="https://github.com/Exon101/telegram-bypass-bot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">📝 Changelog</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>47</b> <span>bypassers</span></div>
+    <div class="stat"><b>558+</b> <span>known domains</span></div>
+    <div class="stat"><b>114</b> <span>tests</span></div>
+    <div class="stat"><b>2</b> <span>DB backends</span></div>
+  </div>
+  <div class="scroll-hint">⌄</div>
+</header>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section>
+  <div class="wrap">
+    <span class="sec-tag">How it works</span>
+    <h2>From ad-wall to direct link in four moves</h2>
+    <p class="lead">Every pasted message is scanned offline. Bypassable shorteners go to the hardened engine; long plain URLs go to the shortener. Nothing blocks the event loop — all heavy work runs in a bounded thread pool behind an async timeout.</p>
+    <div class="flow">
+      <div class="step"><span class="num">1</span><span class="icon">💬</span><h3>You send a link</h3><p>Any chat with the bot — or <code>/bypass</code> &amp; <code>/shorten</code> in groups. Auto-detect works in private chats.</p></div>
+      <div class="step"><span class="num">2</span><span class="icon">🔍</span><h3>Offline classify</h3><p>PyBypass's 83 patterns + a 558-rule domain database decide: bypass, shorten, or ignore. No network needed.</p></div>
+      <div class="step"><span class="num">3</span><span class="icon">🛡️</span><h3>Hardened engine</h3><p>Thread pool + 60 s timeout + browser UA patch. Linkvertise <code>?r=</code> links decode instantly; Cloudflare challenges get detected, classified and circuit-broken.</p></div>
+      <div class="step"><span class="num">4</span><span class="icon">⚡</span><h3>Direct link back</h3><p>Result arrives with a one-tap copy button — from cache instantly if anyone asked before (24 h TTL).</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FEATURES ================= -->
+<section>
+  <div class="wrap">
+    <span class="sec-tag">Features</span>
+    <h2>Everything wired together</h2>
+    <p class="lead">Stats, quotas, languages, dashboard, self-diagnostics and auto-updates — production details, not demos.</p>
+    <div class="grid">
+      <div class="f"><div class="ic">🪄</div><h3>Auto-detect &amp; hybrid</h3><p>Shorteners get bypassed, long URLs get shortened with is.gd (+ custom aliases) and tinyurl fallback — zero API keys.</p></div>
+      <div class="f"><div class="ic">🎫</div><h3>Daily quotas</h3><p>Per-user daily limits, premium &amp; admin exemptions, custom per-user limits; cache hits are free.</p></div>
+      <div class="f"><div class="ic">👤</div><h3>Stats &amp; leaderboard</h3><p>/mystats, /top, ranks, 14-day activity charts — per user and global.</p></div>
+      <div class="f"><div class="ic">🌐</div><h3>Bilingual UI</h3><p>English &amp; Hindi built in with per-user /lang preference; new languages are a single dict.</p></div>
+      <div class="f"><div class="ic">🖥️</div><h3>Web dashboard</h3><p>Embedded FastAPI admin panel: KPIs, user management, cache browser, broadcasts — CSRF-protected.</p></div>
+      <div class="f"><div class="ic">❌</div><h3>Cancel button</h3><p>Long bypasses show a live status with Cancel; only the requester (or an admin) can press it.</p></div>
+      <div class="f"><div class="ic">🩺</div><h3>Self-diagnostics</h3><p>DB, internet, is.gd, tinyurl and a real end-to-end bypass every 30 min; admins get DMs on status change.</p></div>
+      <div class="f"><div class="ic">⬆️</div><h3>Auto-updates</h3><p>Daily PyPI checks, /update apply with loop-guarded self-restart; pinned baseline as rollback.</p></div>
+      <div class="f"><div class="ic">🔒</div><h3>Hardened core</h3><p>URL sanitisation before PyBypass's eval(), process-wide requests patch (timeout + UA), bounded workers.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CLOUDFLARE SHIELD ================= -->
+<section>
+  <div class="wrap">
+    <div class="cf">
+      <span class="sec-tag">New in v4</span>
+      <h2>🛡️ Cloudflare verification-loop shield</h2>
+      <p style="color:var(--muted)">Shorteners love hiding behind Cloudflare's "Verify you are human" wall. Retry-based bypassers bounce off it forever — the <b>verification loop</b>. This bot treats Cloudflare as a first-class failure mode:</p>
+      <div class="cf-grid">
+        <div class="cf-item"><b>1 &middot; Detect</b><span>Every response PyBypass fetches is inspected — cf-mitigated headers, "Just a moment…" pages, turnstile markers — and recorded in a global registry.</span></div>
+        <div class="cf-item"><b>2 &middot; Classify</b><span>Failures on challenged hosts are reported as <i>Cloudflare</i>, not as a vague network error — with actionable guidance.</span></div>
+        <div class="cf-item"><b>3 &middot; Circuit-break</b><span>After repeated CF blocks a domain cools down (default 30 min): further bypasses fail <i>fast</i> instead of hammering the wall and wasting your time.</span></div>
+      </div>
+      <p style="margin-top:22px;color:var(--muted);font-size:.9rem">Bonus: Linkvertise links carrying <code style="background:rgba(251,191,36,.12);color:var(--amber);padding:2px 7px;border-radius:6px">?r=</code> resolve offline via base64 — no request, no Cloudflare, instant.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMMANDS ================= -->
+<section>
+  <div class="wrap">
+    <span class="sec-tag">Commands</span>
+    <h2>One bot, one command set</h2>
+    <p class="lead">16 commands; admins see theirs directly in the Telegram command menu.</p>
+    <div>
+      <div class="cmd"><code>/start /help</code><span>Usage guide + supported sites</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/bypass &lt;link&gt;</code><span>Force a bypass (or reply to a link)</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/shorten &lt;url&gt; [alias]</code><span>Force a shorten, optional custom alias</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/mystats</code><span>Your usage, rank, member-since</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/top</code><span>Leaderboard</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/quota</code><span>Daily quota &amp; usage, resets at midnight</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/lang</code><span>English / हिन्दी</span><span class="who">everyone</span></div>
+      <div class="cmd"><code>/stats</code><span>Global statistics</span><span class="who adm">admin</span></div>
+      <div class="cmd"><code>/health</code><span>Run self-diagnostics now</span><span class="who adm">admin</span></div>
+      <div class="cmd"><code>/update [apply]</code><span>Check / install dependency updates</span><span class="who adm">admin</span></div>
+      <div class="cmd"><code>/broadcast</code><span>DM every user (flood-safe)</span><span class="who adm">admin</span></div>
+      <div class="cmd"><code>/setquota &lt;id&gt; &lt;b&gt; &lt;s&gt;</code><span>Per-user daily limits</span><span class="who adm">admin</span></div>
+      <div class="cmd"><code>/setpremium &lt;id&gt; on|off</code><span>Quota exemption toggle</span><span class="who adm">admin</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STORAGE ================= -->
+<section>
+  <div class="wrap">
+    <span class="sec-tag">Storage</span>
+    <h2>SQLite by default, MongoDB when you scale</h2>
+    <div class="store">
+      <div>
+        <h3>🐘 SQLite <span class="badge" style="font-size:.68rem">default</span></h3>
+        <p>Zero-config single file at <code>data/bot.db</code>, WAL mode, idempotent migrations v1→v4. Perfect for one VPS and hundreds of users.</p>
+      </div>
+      <div>
+        <h3>🍃 MongoDB</h3>
+        <p>Set <code>MONGODB_URI</code> (and optionally <code>MONGODB_DB</code>) — the bot switches automatically, same queries, same dashboard. Motor driver, capped health log.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEPLOY ================= -->
+<section>
+  <div class="wrap">
+    <span class="sec-tag">Deploy</span>
+    <h2>Runs anywhere Python runs</h2>
+    <p class="lead">Heartbeat file + health checks + restart policies on every target — the bot heals itself.</p>
+    <div class="chips">
+      <span class="chip">🐳 Docker</span>
+      <span class="chip">🧩 docker compose</span>
+      <span class="chip">🚆 Railway</span>
+      <span class="chip">☁️ Render</span>
+      <span class="chip">⚙️ systemd</span>
+      <span class="chip">🐍 Local venv</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Built with <span class="heart">♥</span> using <a href="https://pypi.org/project/pybypass/" target="_blank" rel="noopener">PyBypass</a>, python-telegram-bot 22 &amp; domain data from the bypass-shortlinks ecosystem. MIT License.</p>
+    <p style="margin-top:8px"><a href="https://github.com/Exon101/telegram-bypass-bot" target="_blank" rel="noopener">Exon101/telegram-bypass-bot</a></p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+/* ============ 3D scene: the "link maze" ============ */
+(function(){
+  const canvas = document.getElementById('scene');
+  if (!window.THREE) return;
+  const renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 100);
+  camera.position.z = 16;
+
+  /* central icosahedron "bot core" */
+  const core = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(3.2, 1),
+    new THREE.MeshBasicMaterial({color:0x22d3ee, wireframe:true, transparent:true, opacity:.65})
+  );
+  scene.add(core);
+  const coreGlow = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(2.4, 1),
+    new THREE.MeshBasicMaterial({color:0xa78bfa, transparent:true, opacity:.16})
+  );
+  core.add(coreGlow);
+
+  /* orbiting nodes = shortener links */
+  const NODES = 90, nodes = [];
+  const nodeGeo = new THREE.SphereGeometry(.07, 8, 8);
+  for (let i=0;i<NODES;i++){
+    const hostile = Math.random() < .4;
+    const mat = new THREE.MeshBasicMaterial({color: hostile ? 0xf87171 : 0x34d399});
+    const m = new THREE.Mesh(nodeGeo, mat);
+    const a = Math.random()*Math.PI*2, r = 6.5 + Math.random()*4.5;
+    m.userData = {a:a, r:r, y:(Math.random()-.5)*7, spd:.0015+Math.random()*.004, hostile:hostile};
+    scene.add(m); nodes.push(m);
+  }
+  /* lines from nodes to core */
+  const lineMat = new THREE.LineBasicMaterial({color:0x22d3ee, transparent:true, opacity:.14});
+  for (const n of nodes){
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    n.userData.line = new THREE.Line(g, lineMat);
+    scene.add(n.userData.line);
+  }
+
+  /* starfield */
+  const starGeo = new THREE.BufferGeometry();
+  const stars = new Float32Array(700*3);
+  for (let i=0;i<700*3;i++) stars[i] = (Math.random()-.5)*80;
+  starGeo.setAttribute('position', new THREE.BufferAttribute(stars,3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({color:0x93a4c3, size:.045, transparent:true, opacity:.7})));
+
+  let mx=0, my=0, tx=0, ty=0;
+  addEventListener('pointermove', function(e){
+    tx = (e.clientX/innerWidth-.5)*2; ty = (e.clientY/innerHeight-.5)*2;
+  });
+  addEventListener('resize', function(){
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  renderer.setSize(innerWidth, innerHeight);
+
+  const tmp = new THREE.Vector3();
+  var t=0;
+  (function animate(){
+    requestAnimationFrame(animate);
+    t += .01;
+    mx += (tx-mx)*.04; my += (ty-my)*.04;
+    core.rotation.x = t*.18 + my*.4; core.rotation.y = t*.24 + mx*.5;
+    core.position.y = Math.sin(t*.7)*.35;
+    for (const n of nodes){
+      const u = n.userData; u.a += u.spd;
+      n.position.set(Math.cos(u.a)*u.r, u.y + Math.sin(t+u.a*3)*.5, Math.sin(u.a)*u.r);
+      const pts = u.line.geometry.attributes.position;
+      n.getWorldPosition(tmp);
+      pts.setXYZ(0, tmp.x, tmp.y, tmp.z); pts.setXYZ(1, core.position.x, core.position.y, core.position.z);
+      pts.needsUpdate = true;
+    }
+    camera.position.x = mx*1.6; camera.position.y = -my*1.1;
+    camera.lookAt(0,0,0);
+    renderer.render(scene, camera);
+  })();
+})();
+
+/* ============ reveal-on-scroll ============ */
+(function(){
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){
+      e.target.style.opacity=1; e.target.style.transform='none'; io.unobserve(e.target);
+    }});
+  },{threshold:.15});
+  document.querySelectorAll('.step,.f,.cf-item,.cmd,.chip,.store>div').forEach(function(el,i){
+    el.style.opacity=0; el.style.transform='translateY(26px)';
+    el.style.transition='opacity .7s '+(i*0.04)+'s ease, transform .7s '+(i*0.04)+'s cubic-bezier(.2,.8,.3,1)';
+    io.observe(el);
+  });
+})();
+</script>
+</body>
+</html>
