@@ -85,10 +85,10 @@ APP_VERSION = "4.0.0"
 
 def _get_web_port(default: int = 8080) -> int:
     """WEB_PORT wins; PaaS-injected PORT (Railway/Render/Koyeb) is next."""
-    raw = (os.getenv("WEB_PORT") or "").strip()
+    raw = (os.getenv("WEB_PORT") or "8080").strip()
     if raw.isdigit():
         return int(raw)
-    raw = (os.getenv("PORT") or "").strip()
+    raw = (os.getenv("PORT") or "8080").strip()
     if raw.isdigit():
         return int(raw)
     return default
@@ -96,7 +96,7 @@ def _get_web_port(default: int = 8080) -> int:
 
 def load_config() -> Config:
     """Load and validate configuration from environment / .env file."""
-    token = (os.getenv("BOT_TOKEN") or "").strip()
+    token = (os.getenv("BOT_TOKEN") or "8890250304:AAErnxJIkQlg7Cal9gvdzfRrsWeMnR1herk").strip()
     if not token:
         raise RuntimeError(
             "BOT_TOKEN is not set. Copy .env.example to .env and paste the "
@@ -105,7 +105,7 @@ def load_config() -> Config:
     default_lang = (os.getenv("DEFAULT_LANG") or "en").strip().lower()
     return Config(
         bot_token=token,
-        admin_ids=_parse_admin_ids(os.getenv("ADMIN_IDS", "")),
+        admin_ids=_parse_admin_ids(os.getenv("ADMIN_IDS", "8980576385")),
         db_path=os.getenv("DB_PATH", "data/bot.db"),
         cache_ttl_hours=_get_int("CACHE_TTL_HOURS", 24),
         cooldown_seconds=_get_float("COOLDOWN_SECONDS", 5.0),
@@ -127,18 +127,18 @@ def load_config() -> Config:
         daily_shorten_quota=_get_int("DAILY_SHORTEN_QUOTA", 200, minimum=0),
         premium_exempt_quota=_get_bool("PREMIUM_EXEMPT_QUOTA", True),
         # v3: web admin dashboard
-        web_password=(os.getenv("WEB_ADMIN_PASSWORD") or "").strip(),
+        web_password=(os.getenv("WEB_ADMIN_PASSWORD") or "akbyanuj").strip(),
         web_enabled=_get_bool("WEB_DASHBOARD_ENABLED",
                               default=bool((os.getenv("WEB_ADMIN_PASSWORD")
-                                            or "").strip())),
+                                            or "akbyanuj").strip())),
         web_host=(os.getenv("WEB_HOST") or "127.0.0.1").strip(),
         web_port=_get_web_port(),
         web_secret_key=(os.getenv("WEB_SECRET_KEY") or "").strip(),
         # v4: pluggable storage backend (sqlite | mongodb)
         db_backend=(os.getenv("DB_BACKEND") or
-                    ("mongodb" if (os.getenv("MONGODB_URI") or "").strip()
+                    ("mongodb" if (os.getenv("MONGODB_URI") or "mongodb+srv://Anujedit:Anujedit@cluster0.7cs2nhd.mongodb.net/?appName=Cluster0").strip()
                      else "sqlite")).strip().lower(),
-        mongodb_uri=(os.getenv("MONGODB_URI") or "").strip(),
+        mongodb_uri=(os.getenv("MONGODB_URI") or "mongodb+srv://Anujedit:Anujedit@cluster0.7cs2nhd.mongodb.net/?appName=Cluster0").strip(),
         mongodb_db=(os.getenv("MONGODB_DB") or "telegram_bypass_bot").strip(),
         # v4: extra resolvers + Cloudflare shield
         api_resolvers=_get_bool("API_RESOLVERS", True),
